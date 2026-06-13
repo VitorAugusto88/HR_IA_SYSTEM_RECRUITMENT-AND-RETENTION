@@ -11,14 +11,16 @@ load_dotenv()
 # Configuração de Banco de Dados
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://postgres:postgres@localhost:5432/technova_hr"
+    "sqlite:///./technova_hr.db"
 )
 
-# Validar que a URL começa com postgresql://
-if not DATABASE_URL.startswith("postgresql://"):
+# Validar formato da URL
+if not (DATABASE_URL.startswith("postgresql://") or DATABASE_URL.startswith("sqlite:///")):
     raise ValueError(
-        "DATABASE_URL deve ser uma conexão PostgreSQL. "
-        "Formato esperado: postgresql://user:password@host:port/database"
+        "DATABASE_URL deve ser uma conexão PostgreSQL ou SQLite. "
+        "Formatos esperados:\n"
+        "  - postgresql://user:password@host:port/database\n"
+        "  - sqlite:///./database_name.db"
     )
 
 # Configurações SQLAlchemy

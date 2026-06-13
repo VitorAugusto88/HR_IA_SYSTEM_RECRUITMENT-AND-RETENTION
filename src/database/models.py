@@ -16,8 +16,7 @@ Tabelas:
 
 import uuid
 from datetime import datetime
-from sqlalchemy import Column, String, Integer, Float, Boolean, DateTime, ForeignKey, JSON, Text, Enum
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import Column, String, Integer, Float, Boolean, DateTime, ForeignKey, JSON, Text, Enum, Uuid
 from sqlalchemy.orm import relationship
 import enum
 
@@ -28,11 +27,11 @@ class Company(Base):
     """Empresas cadastradas na plataforma."""
     __tablename__ = "companies"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
     name = Column(String(255), unique=True, nullable=False, index=True)
     industry = Column(String(100), nullable=True)  # Ex: "Tecnologia", "Manufatura"
     culture_json = Column(JSON, nullable=True)  # Armazena: missão, valores, ambiente, etc
-    valores = Column(JSON, nullable=True)  # Lista de valores da empresa
+    valores_json = Column(JSON, nullable=True)  # Lista de valores da empresa
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     is_deleted = Column(Boolean, default=False, index=True)
@@ -52,8 +51,8 @@ class User(Base):
     """Usuários da plataforma (um ou mais por empresa)."""
     __tablename__ = "users"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    company_id = Column(Uuid, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
     email = Column(String(255), nullable=False, index=True)
     password_hash = Column(String(255), nullable=False)
     full_name = Column(String(255), nullable=True)
@@ -72,8 +71,8 @@ class JobPosition(Base):
     """Vagas disponíveis por empresa."""
     __tablename__ = "job_positions"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    company_id = Column(Uuid, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
     title = Column(String(255), nullable=False)
     department = Column(String(100), nullable=True)
     skills_required_json = Column(JSON, nullable=True)  # Lista de habilidades técnicas
@@ -95,8 +94,8 @@ class Candidate(Base):
     """Candidatos entrevistados."""
     __tablename__ = "candidates"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    company_id = Column(Uuid, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
     name = Column(String(255), nullable=False)
     email = Column(String(255), nullable=True)
     phone = Column(String(20), nullable=True)
@@ -120,9 +119,9 @@ class Interview(Base):
     """Entrevistas realizadas com candidatos."""
     __tablename__ = "interviews"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    candidate_id = Column(UUID(as_uuid=True), ForeignKey("candidates.id", ondelete="CASCADE"), nullable=False, index=True)
-    job_position_id = Column(UUID(as_uuid=True), ForeignKey("job_positions.id", ondelete="CASCADE"), nullable=False, index=True)
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    candidate_id = Column(Uuid, ForeignKey("candidates.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_position_id = Column(Uuid, ForeignKey("job_positions.id", ondelete="CASCADE"), nullable=False, index=True)
     date = Column(DateTime, default=datetime.utcnow, nullable=False)
     status = Column(String(50), nullable=False, default="em_progresso")  # em_progresso, concluida, aprovado, reprovado
     ai_generated_questions_json = Column(JSON, nullable=True)  # Perguntas geradas por IA
@@ -142,8 +141,8 @@ class InterviewResponse(Base):
     """Respostas individuais de cada pergunta na entrevista."""
     __tablename__ = "interview_responses"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    interview_id = Column(UUID(as_uuid=True), ForeignKey("interviews.id", ondelete="CASCADE"), nullable=False, index=True)
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    interview_id = Column(Uuid, ForeignKey("interviews.id", ondelete="CASCADE"), nullable=False, index=True)
     question_number = Column(Integer, nullable=False)  # 1-8
     response_text = Column(Text, nullable=False)
     ai_analysis_json = Column(JSON, nullable=True)  # Análise de IA da resposta
@@ -161,8 +160,8 @@ class MLModel(Base):
     """Modelos ML treinados por empresa (attrition, clustering, etc)."""
     __tablename__ = "ml_models"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    company_id = Column(Uuid, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
     model_type = Column(String(50), nullable=False)  # "attrition", "kmeans", "pca"
     version = Column(Integer, default=1, nullable=False)  # Incrementa a cada novo treinamento
     trained_date = Column(DateTime, default=datetime.utcnow, nullable=False)
@@ -187,8 +186,8 @@ class CompanyDataset(Base):
     """Histórico de datasets enviados por cada empresa para treinamento."""
     __tablename__ = "company_datasets"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    company_id = Column(UUID(as_uuid=True), ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    company_id = Column(Uuid, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
     upload_date = Column(DateTime, default=datetime.utcnow, nullable=False)
     file_path = Column(String(500), nullable=False)  # Caminho do CSV
     row_count = Column(Integer, nullable=True)  # Quantidade de linhas do CSV
@@ -208,9 +207,9 @@ class MLPrediction(Base):
     """Previsões de ML para cada candidato (attrition risk, fit, etc)."""
     __tablename__ = "ml_predictions"
 
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    candidate_id = Column(UUID(as_uuid=True), ForeignKey("candidates.id", ondelete="CASCADE"), nullable=False, index=True)
-    ml_model_id = Column(UUID(as_uuid=True), ForeignKey("ml_models.id", ondelete="CASCADE"), nullable=False, index=True)
+    id = Column(Uuid, primary_key=True, default=uuid.uuid4)
+    candidate_id = Column(Uuid, ForeignKey("candidates.id", ondelete="CASCADE"), nullable=False, index=True)
+    ml_model_id = Column(Uuid, ForeignKey("ml_models.id", ondelete="CASCADE"), nullable=False, index=True)
     attrition_risk = Column(Float, nullable=True)  # Risco de desligamento 0-100%
     cultural_fit_score = Column(Float, nullable=True)  # Score de fit cultural 0-100
     tech_score = Column(Float, nullable=True)  # Score técnico 0-100

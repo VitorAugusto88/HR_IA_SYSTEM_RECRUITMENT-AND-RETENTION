@@ -17,7 +17,7 @@ CREATE TABLE companies (
     name VARCHAR(255) NOT NULL UNIQUE,
     industry VARCHAR(100),
     culture_json JSONB,
-    valores JSONB,
+    valores_json JSONB,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
@@ -207,7 +207,7 @@ CREATE INDEX idx_ml_predictions_ml_model_id ON ml_predictions(ml_model_id);
 
 -- Soft deletes: Campo is_deleted permite recuperação de dados
 
--- JSON fields: culture_json, valores, skills_required_json, etc
+-- JSON fields: culture_json, valores_json, skills_required_json, etc
 --  permitem flexibilidade sem alterar schema
 
 -- Foreign Keys com ON DELETE CASCADE: Deletar uma empresa deleta

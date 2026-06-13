@@ -9,13 +9,24 @@ from src.database.config import DATABASE_URL, SQLALCHEMY_ECHO, SQLALCHEMY_POOL_S
 # Classe base para todos os modelos ORM
 Base = declarative_base()
 
-# Criar engine com configurações apropriadas
+# Criar engine com configurações apropriadas conforme o banco de dados
+connect_args = {}
+engine_kwargs = {
+    "echo": SQLALCHEMY_ECHO,
+}
+
+if DATABASE_URL.startswith("sqlite"):
+    connect_args["check_same_thread"] = False
+else:
+    # Parâmetros de pool específicos do PostgreSQL
+    engine_kwargs["pool_size"] = SQLALCHEMY_POOL_SIZE
+    engine_kwargs["pool_recycle"] = SQLALCHEMY_POOL_RECYCLE
+    engine_kwargs["pool_pre_ping"] = SQLALCHEMY_POOL_PRE_PING
+
 engine = create_engine(
     DATABASE_URL,
-    echo=SQLALCHEMY_ECHO,
-    pool_size=SQLALCHEMY_POOL_SIZE,
-    pool_recycle=SQLALCHEMY_POOL_RECYCLE,
-    pool_pre_ping=SQLALCHEMY_POOL_PRE_PING,
+    connect_args=connect_args,
+    **engine_kwargs
 )
 
 # Factory de sessões

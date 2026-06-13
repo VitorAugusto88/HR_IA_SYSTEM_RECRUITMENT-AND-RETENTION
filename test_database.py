@@ -18,6 +18,7 @@ from src.database.models import (
     Company, User, JobPosition, Candidate, Interview, 
     InterviewResponse, MLModel, CompanyDataset, MLPrediction
 )
+from sqlalchemy import text
 import uuid
 from datetime import datetime
 
@@ -30,13 +31,13 @@ def test_database_connection():
     
     try:
         db = SessionLocal()
-        db.execute("SELECT 1")
+        db.execute(text("SELECT 1"))
         db.close()
         print("✅ Conexão com banco de dados OK!")
         return True
     except Exception as e:
         print(f"❌ Erro na conexão: {e}")
-        print("   Verifique se PostgreSQL está rodando e DATABASE_URL está correto no .env")
+        print("   Verifique se a configuração do DATABASE_URL no .env está correta.")
         return False
 
 
@@ -72,7 +73,7 @@ def test_create_company():
                 "valores": ["Inovação", "Qualidade", "Integridade"],
                 "ambiente": "Híbrido"
             },
-            valores=["Inovação", "Qualidade", "Integridade"]
+            valores_json=["Inovação", "Qualidade", "Integridade"]
         )
         
         db.add(company)

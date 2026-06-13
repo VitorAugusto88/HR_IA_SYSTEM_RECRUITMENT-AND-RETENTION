@@ -18,7 +18,7 @@ class CompanyBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     industry: Optional[str] = Field(None, max_length=100)
     culture_json: Optional[Dict[str, Any]] = None
-    valores: Optional[List[str]] = None
+    valores_json: Optional[List[str]] = None
 
 
 class CompanyCreate(CompanyBase):
@@ -31,7 +31,7 @@ class CompanyUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     industry: Optional[str] = Field(None, max_length=100)
     culture_json: Optional[Dict[str, Any]] = None
-    valores: Optional[List[str]] = None
+    valores_json: Optional[List[str]] = None
 
 
 class CompanyRead(CompanyBase):

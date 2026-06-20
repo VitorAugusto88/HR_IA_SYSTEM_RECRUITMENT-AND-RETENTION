@@ -133,6 +133,16 @@ def render_sidebar():
                 st.session_state["page"] = key
                 st.rerun()
 
+        st.divider()
+        from src.auth.session_state import get_current_user, logout as do_logout
+        user = get_current_user()
+        if user:
+            st.caption(f"👤 {user.full_name or user.email}")
+            st.caption(f"🏢 Logado")
+        if st.button("🚪 Sair", use_container_width=True, key="nav_logout"):
+            do_logout()
+            st.rerun()
+
         if st.session_state["all_candidates"]:
             st.divider()
             st.caption(
@@ -1087,7 +1097,17 @@ def render_dashboard():
 
 
 def main():
+    from src.database.init_db import init_database
+    from src.auth.session_state import is_logged_in, get_current_user
+    from src.pages.auth_page import render_auth_page
+
+    init_database()
     init_session_state()
+
+    if not is_logged_in():
+        render_auth_page()
+        return
+
     render_sidebar()
     page_fn = {
         "home": render_home,

@@ -8,3 +8,6 @@ Dockerfile
 
 # Databases
 *.db
+
+Claude.md
+docs

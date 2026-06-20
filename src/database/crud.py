@@ -213,6 +213,46 @@ def get_completed_interviews_with_scores(db: Session, company_id: str) -> list[d
     ]
 
 
+def get_interview_detail(db: Session, interview_id: str,
+                          company_id: str) -> dict | None:
+    """Retorna os dados completos de uma entrevista para reconstruir o veredito."""
+    row = (
+        db.query(Interview, Candidate, JobPosition)
+        .join(Candidate, Interview.candidate_id == Candidate.id)
+        .join(JobPosition, Interview.job_position_id == JobPosition.id)
+        .filter(
+            Interview.id == interview_id,
+            Candidate.company_id == company_id,
+            Interview.is_deleted == False,
+        )
+        .first()
+    )
+    if not row:
+        return None
+    iv, cand, pos = row
+    return {
+        "interview_id": iv.id,
+        "status": iv.status,
+        "nlp_analysis": iv.nlp_analysis_json,
+        "compatibility": iv.compatibility_scores_json,
+        "cluster": iv.cluster_result_json,
+        "report": iv.report_json,
+        "candidate": {
+            "nome": cand.name,
+            "idade": cand.age,
+            "experiencia": cand.experience_years,
+            "empresas": cand.previous_companies,
+            "escolaridade_str": cand.education,
+        },
+        "position": {
+            "titulo": pos.title,
+            "departamento": pos.department or "—",
+            "nivel": pos.nivel or "—",
+            "faixa_salarial": pos.faixa_salarial or "A definir",
+        },
+    }
+
+
 # ── MLModel ────────────────────────────────────────────────────────────────
 
 def register_model(db: Session, company_id: str, model_type: str,

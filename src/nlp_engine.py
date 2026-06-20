@@ -6,7 +6,6 @@ Claude Haiku é mais rápido/barato; Claude Sonnet oferece maior precisão anal�
 
 import json
 import anthropic
-from src.config import COMPANY_CULTURE, AVAILABLE_POSITIONS
 
 # Modelos disponíveis (troque conforme necessidade de velocidade x qualidade)
 MODEL_FAST     = "claude-haiku-4-5-20251001"   # rápido, ideal para geração de perguntas
@@ -40,21 +39,20 @@ def _parse_json(raw: str) -> any:
 
 
 def generate_interview_questions(client: anthropic.Anthropic,
-                                  position_key: str,
+                                  position: dict,
+                                  culture: dict,
                                   num_questions: int = 8) -> list[dict]:
     """Gera perguntas de entrevista personalizadas para a vaga e cultura da empresa."""
-    position = AVAILABLE_POSITIONS[position_key]
-
     system = "Você é um especialista em RH. Responda APENAS com JSON válido, sem markdown, sem explicações."
 
-    user = f"""Você é recrutador sênior da empresa {COMPANY_CULTURE['nome']}.
+    user = f"""Você é recrutador sênior da empresa {culture.get('nome', 'a empresa')}.
 
 CULTURA DA EMPRESA:
-- Missão: {COMPANY_CULTURE['missao']}
-- Valores: {', '.join(COMPANY_CULTURE['valores'])}
-- Ambiente: {COMPANY_CULTURE['ambiente']}
-- Estilo de liderança: {COMPANY_CULTURE['estilo_lideranca']}
-- Perfil ideal: {json.dumps(COMPANY_CULTURE['perfil_ideal'], ensure_ascii=False)}
+- Missão: {culture.get('missao', '')}
+- Valores: {', '.join(culture.get('valores', []))}
+- Ambiente: {culture.get('ambiente', '')}
+- Estilo de liderança: {culture.get('estilo_lideranca', '')}
+- Perfil ideal: {json.dumps(culture.get('perfil_ideal', {}), ensure_ascii=False)}
 
 VAGA: {position['titulo']}
 - Departamento: {position['departamento']}
@@ -80,14 +78,13 @@ Retorne APENAS um JSON válido no formato:
 
 
 def analyze_candidate_responses(client: anthropic.Anthropic,
-                                 position_key: str,
+                                 position: dict,
+                                 culture: dict,
                                  questions_and_answers: list[dict]) -> dict:
     """
     Analisa as respostas do candidato e retorna scores de 1-10 para cada dimensão.
     Usa Claude Sonnet para maior precisão analítica.
     """
-    position = AVAILABLE_POSITIONS[position_key]
-
     qa_text = ""
     for i, qa in enumerate(questions_and_answers, 1):
         qa_text += f"\nPergunta {i} [{qa['categoria']}]: {qa['pergunta']}\n"
@@ -95,11 +92,11 @@ def analyze_candidate_responses(client: anthropic.Anthropic,
 
     system = "Você é um avaliador de RH experiente e criterioso. Responda APENAS com JSON válido, sem markdown."
 
-    user = f"""Você avalia candidatos para a empresa {COMPANY_CULTURE['nome']}.
+    user = f"""Você avalia candidatos para a empresa {culture.get('nome', 'a empresa')}.
 
 CULTURA DA EMPRESA:
-- Valores: {', '.join(COMPANY_CULTURE['valores'])}
-- Perfil ideal: {json.dumps(COMPANY_CULTURE['perfil_ideal'], ensure_ascii=False)}
+- Valores: {', '.join(culture.get('valores', []))}
+- Perfil ideal: {json.dumps(culture.get('perfil_ideal', {}), ensure_ascii=False)}
 
 VAGA: {position['titulo']} ({position['nivel']})
 Departamento: {position['departamento']}
@@ -137,19 +134,16 @@ Retorne APENAS o JSON abaixo (sem nenhum texto fora dele):
 
 
 def generate_followup_question(client: anthropic.Anthropic,
-                                position_key: str,
-                                previous_qa: list[dict],
-                                area_to_explore: str) -> str:
+                                area_to_explore: str,
+                                previous_qa: list[dict]) -> str:
     """Gera uma pergunta de follow-up contextualizada nas respostas anteriores."""
-    position = AVAILABLE_POSITIONS[position_key]
-
     qa_text = ""
     for qa in previous_qa[-3:]:  # Últimas 3 interações para contexto
         qa_text += f"P: {qa['pergunta']}\nR: {qa['resposta']}\n\n"
 
     system = "Você é um entrevistador de RH experiente. Responda APENAS com a pergunta, sem formatação extra."
 
-    user = f"""Entrevista em andamento para a vaga de {position['titulo']}.
+    user = f"""Entrevista em andamento.
 
 Trecho da conversa:
 {qa_text}

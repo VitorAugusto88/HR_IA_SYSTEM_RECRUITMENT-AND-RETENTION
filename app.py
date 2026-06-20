@@ -16,8 +16,8 @@ from io import BytesIO
 
 sys.path.insert(0, os.path.dirname(__file__))
 
-from src.config import COMPANY_CULTURE, AVAILABLE_POSITIONS
-from src.ml_predictor import HRPredictor, compare_candidates
+from src.config import COMPANY_CULTURE
+from src.ml_predictor import compare_candidates
 
 GREEN = "#059669"
 GREEN_DARK = "#064e3b"
@@ -84,7 +84,8 @@ st.markdown(
 def init_session_state():
     defaults = {
         "page": "home",
-        "selected_position": None,
+        "selected_position_id": None,
+        "current_interview_id": None,
         "questions": [],
         "answers": {},
         "current_question_idx": 0,
@@ -123,14 +124,18 @@ def render_sidebar():
         st.divider()
         pages = {
             "home": "🏠 Início",
+            "settings": "⚙️ Minha Empresa",
+            "positions": "📋 Vagas",
             "culture": "🏢 Cultura",
             "interview": "🎙️ Nova Entrevista",
+            "candidates": "👥 Candidatos",
             "compare": "📊 Comparar Candidatos",
             "dashboard": "📈 Dashboard Analytics",
         }
         for key, label in pages.items():
             if st.button(label, use_container_width=True, key=f"nav_{key}"):
                 st.session_state["page"] = key
+                st.session_state.pop("selected_candidate_interview_id", None)
                 st.rerun()
 
         st.divider()
@@ -151,30 +156,38 @@ def render_sidebar():
 
 
 def render_home():
+    from src.database.session import SessionLocal
+    from src.database.crud import get_positions_by_company, count_completed_interviews
+    from src.auth.session_state import get_company_id
+
     st.markdown(
         '<div class="header-bar"><h1>🧠 TechNova HR — Sistema de Recrutamento com IA</h1>'
         "<p>Machine Learning + NLP para seleção mais inteligente e justa</p></div>",
         unsafe_allow_html=True,
     )
 
+    company_id = get_company_id()
+    db = SessionLocal()
+    try:
+        positions = get_positions_by_company(db, company_id)
+        candidates_count = count_completed_interviews(db, company_id)
+    finally:
+        db.close()
+
     c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("Vagas Abertas", len(AVAILABLE_POSITIONS))
-    c2.metric("Modelo Base", "Notebook 02")
+    c1.metric("Vagas Abertas", len(positions))
+    c2.metric("Modelo Base", "Global + Empresa")
     c3.metric("NLP Engine", "Claude API")
     c4.metric("Clusters", "K dinâmico")
-    c5.metric("Candidatos", len(st.session_state["all_candidates"]))
+    c5.metric("Candidatos", candidates_count)
 
     st.divider()
     st.markdown("### Como funciona")
     cols = st.columns(4)
     steps = [
-        ("1", "Selecione a Vaga", "Pesos de avaliação personalizados por cargo."),
+        ("1", "Cadastre a Vaga", "Defina pesos de avaliação por cargo."),
         ("2", "Entreviste", "IA gera perguntas + follow-ups dinâmicos."),
-        (
-            "3",
-            "Analise os Resultados",
-            "ML prevê compatibilidade, fit e risco de saída.",
-        ),
+        ("3", "Analise os Resultados", "ML prevê compatibilidade e risco de saída."),
         ("4", "Compare Candidatos", "Ranking automático entre todos os entrevistados."),
     ]
     for col, (num, title, desc) in zip(cols, steps):
@@ -185,29 +198,31 @@ def render_home():
 
     st.divider()
     st.markdown("### Vagas Disponíveis")
-    for key, pos in AVAILABLE_POSITIONS.items():
+
+    if not positions:
+        st.info("Nenhuma vaga cadastrada. Vá em **📋 Vagas** para criar as primeiras.")
+        return
+
+    for pos in positions:
         with st.expander(
-            f"**{pos['titulo']}** — {pos['departamento']} | {pos['nivel']} | {pos['faixa_salarial']}"
+            f"**{pos.title}** — {pos.department or '—'} | {pos.nivel or '—'} | {pos.faixa_salarial or '—'}"
         ):
-            st.markdown(f"_{pos.get('descricao', '')}_")
+            if pos.descricao:
+                st.markdown(f"_{pos.descricao}_")
             c1, c2 = st.columns(2)
-            c1.markdown(f"**Técnicas:** {', '.join(pos['habilidades_tecnicas'])}")
-            c2.markdown(
-                f"**Comportamentais:** {', '.join(pos['habilidades_comportamentais'])}"
-            )
-            if st.button("🎙️ Iniciar Entrevista", key=f"start_{key}"):
+            if pos.skills_required_json:
+                c1.markdown(f"**Técnicas:** {', '.join(pos.skills_required_json)}")
+            if pos.habilidades_comportamentais_json:
+                c2.markdown(f"**Comportamentais:** {', '.join(pos.habilidades_comportamentais_json)}")
+            if st.button("🎙️ Iniciar Entrevista", key=f"start_{pos.id}"):
                 st.session_state.update(
-                    selected_position=key,
+                    selected_position_id=str(pos.id),
                     page="interview",
-                    questions=[],
-                    answers={},
-                    current_question_idx=0,
-                    interview_complete=False,
-                    nlp_analysis=None,
-                    predictions=None,
-                    candidate_info={},
-                    followup_mode=False,
-                    followup_question=None,
+                    questions=[], answers={}, current_question_idx=0,
+                    interview_complete=False, nlp_analysis=None,
+                    predictions=None, candidate_info={},
+                    followup_mode=False, followup_question=None,
+                    current_interview_id=None,
                 )
                 st.rerun()
 
@@ -263,261 +278,10 @@ def render_culture():
     st.plotly_chart(fig, use_container_width=True)
 
 
-def render_interview():
-    if not st.session_state.get("api_key_set"):
-        st.error("⚠️ Configure sua Anthropic API Key na sidebar.")
-        return
-
-    pos_key = st.session_state.get("selected_position")
-    if not pos_key:
-        st.warning("Selecione uma vaga na página inicial.")
-        if st.button("Ir para Início"):
-            st.session_state["page"] = "home"
-            st.rerun()
-        return
-
-    pos = AVAILABLE_POSITIONS[pos_key]
-    st.markdown(f"## 🎙️ Entrevista: {pos['titulo']}")
-    st.markdown(
-        f"**{pos['departamento']}** | **{pos['nivel']}** | {pos['faixa_salarial']}"
-    )
-    st.divider()
-
-    # Dados do candidato
-    if not st.session_state.get("candidate_info", {}).get("nome"):
-        st.markdown("### 👤 Dados do Candidato")
-        with st.form("cand_form"):
-            c1, c2 = st.columns(2)
-            nome = c1.text_input("Nome completo")
-            idade = c1.number_input("Idade", 18, 65, 30)
-            exp = c2.number_input("Anos de Experiência", 0, 40, 3)
-            emp = c2.number_input("Empresas Anteriores", 0, 15, 2)
-            escol_opt = [
-                "Ensino Médio",
-                "Graduação",
-                "Pós-Graduação",
-                "Mestrado",
-                "Doutorado",
-            ]
-            escol = c1.selectbox("Escolaridade", escol_opt, index=1)
-            escol_map = {e: i + 1 for i, e in enumerate(escol_opt)}
-            if st.form_submit_button("✅ Continuar"):
-                if not nome.strip():
-                    st.error("Informe o nome do candidato.")
-                else:
-                    st.session_state["candidate_info"] = {
-                        "nome": nome.strip(),
-                        "idade": idade,
-                        "experiencia": exp,
-                        "empresas": emp,
-                        "escolaridade": escol_map[escol],
-                        "escolaridade_str": escol,
-                    }
-                    st.rerun()
-        return
-
-    cand = st.session_state["candidate_info"]
-    st.markdown(
-        f'<div class="cand-badge">👤 <b>{cand["nome"]}</b> &mdash; '
-        f'{cand["idade"]} anos | {cand["experiencia"]} anos exp. | {cand.get("escolaridade_str","")} | '
-        f'{cand["empresas"]} empresa(s)</div>',
-        unsafe_allow_html=True,
-    )
-    st.markdown("")
-
-    # Gerar perguntas iniciais
-    if not st.session_state["questions"]:
-        with st.spinner("🤖 Gerando perguntas personalizadas com IA..."):
-            from src.nlp_engine import get_client, generate_interview_questions
-
-            client = get_client(st.session_state["api_key"])
-            st.session_state["questions"] = generate_interview_questions(
-                client, pos_key, num_questions=8
-            )
-            st.rerun()
-
-    questions = st.session_state["questions"]
-    total = len(questions)
-    answered = len(st.session_state["answers"])
-    st.progress(answered / total, text=f"{answered}/{total} perguntas respondidas")
-
-    if not st.session_state["interview_complete"]:
-
-        # ——— Follow-up dinâmico ———
-        if st.session_state.get("followup_mode") and st.session_state.get(
-            "followup_question"
-        ):
-            fq = st.session_state["followup_question"]
-            st.markdown(
-                f'<div class="q-card">'
-                f'<span class="q-label">Follow-up</span>'
-                f'<span class="q-followup">🔍 Aprofundamento</span>'
-                f'<div class="q-text">{fq}</div>'
-                f"</div>",
-                unsafe_allow_html=True,
-            )
-            with st.form("followup_ans"):
-                resp = st.text_area(
-                    "Resposta do candidato:",
-                    height=120,
-                    placeholder="Registre a resposta...",
-                )
-                c1, c2 = st.columns(2)
-                ok = c1.form_submit_button("➡️ Continuar", use_container_width=True)
-                skip = c2.form_submit_button("⏭️ Pular", use_container_width=True)
-                if ok and resp.strip():
-                    idx = st.session_state["current_question_idx"] - 1
-                    prev = st.session_state["answers"].get(idx, "")
-                    st.session_state["answers"][idx] = (
-                        prev + f"\n[Follow-up]: {resp.strip()}"
-                    )
-                    st.session_state["followup_mode"] = False
-                    st.session_state["followup_question"] = None
-                    st.rerun()
-                elif skip:
-                    st.session_state["followup_mode"] = False
-                    st.session_state["followup_question"] = None
-                    st.rerun()
-        else:
-            idx = st.session_state["current_question_idx"]
-            if idx < total:
-                q = questions[idx]
-                st.markdown(
-                    f'<div class="q-card">'
-                    f'<span class="q-label">Pergunta {idx+1} de {total}</span>'
-                    f'<span class="q-tag">{q["categoria"]}</span>'
-                    f'<div class="q-text">{q["pergunta"]}</div>'
-                    f'<div class="q-eval">Avalia: {", ".join(q["avalia"])}</div>'
-                    f"</div>",
-                    unsafe_allow_html=True,
-                )
-
-                with st.form(f"ans_{idx}"):
-                    resp = st.text_area(
-                        "Resposta do candidato:",
-                        height=150,
-                        placeholder="Digite a resposta do candidato...",
-                    )
-                    c1, c2, c3 = st.columns(3)
-                    ok = c1.form_submit_button("➡️ Próxima", use_container_width=True)
-                    do_fup = c2.form_submit_button(
-                        "🔍 Follow-up", use_container_width=True
-                    )
-                    skip = c3.form_submit_button("⏭️ Pular", use_container_width=True)
-
-                    if (ok or do_fup) and resp.strip():
-                        st.session_state["answers"][idx] = resp.strip()
-                        st.session_state["current_question_idx"] = idx + 1
-                        if idx + 1 >= total:
-                            st.session_state["interview_complete"] = True
-                        elif do_fup:
-                            # Gerar follow-up assíncrono na próxima run
-                            st.session_state["followup_mode"] = True
-                            st.session_state["followup_pending"] = {
-                                "position_key": pos_key,
-                                "last_qa": {
-                                    "pergunta": q["pergunta"],
-                                    "resposta": resp.strip(),
-                                    "categoria": q["categoria"],
-                                },
-                            }
-                        st.rerun()
-                    elif skip:
-                        st.session_state["answers"][idx] = "(Pulada)"
-                        st.session_state["current_question_idx"] = idx + 1
-                        if idx + 1 >= total:
-                            st.session_state["interview_complete"] = True
-                        st.rerun()
-
-        # Gerar follow-up se pendente
-        if st.session_state.get("followup_pending"):
-            pending = st.session_state.pop("followup_pending")
-            with st.spinner("🤖 Gerando pergunta de follow-up..."):
-                from src.nlp_engine import get_client, generate_followup_question
-
-                client = get_client(st.session_state["api_key"])
-                prev_qa = [
-                    {
-                        "pergunta": pending["last_qa"]["pergunta"],
-                        "resposta": pending["last_qa"]["resposta"],
-                    }
-                ]
-                fq = generate_followup_question(
-                    client,
-                    pending["position_key"],
-                    prev_qa,
-                    pending["last_qa"]["categoria"],
-                )
-                st.session_state["followup_question"] = fq
-            st.rerun()
-
-        # Histórico expansível
-        if answered > 0:
-            with st.expander(f"📋 Respostas anteriores ({answered})"):
-                for i in range(answered):
-                    st.markdown(
-                        f"**P{i+1} [{questions[i]['categoria']}]:** {questions[i]['pergunta']}"
-                    )
-                    st.markdown(f"↳ {st.session_state['answers'].get(i, '')}")
-                    st.divider()
-
-        if answered >= 4 and not st.session_state["interview_complete"]:
-            if st.button("⏹️ Finalizar Antecipadamente"):
-                st.session_state["interview_complete"] = True
-                st.rerun()
-    else:
-        if st.session_state["nlp_analysis"] is None:
-            with st.spinner("🧠 Analisando respostas com IA..."):
-                from src.nlp_engine import get_client, analyze_candidate_responses
-
-                client = get_client(st.session_state["api_key"])
-                qa = [
-                    {
-                        "pergunta": q["pergunta"],
-                        "categoria": q["categoria"],
-                        "resposta": st.session_state["answers"][i],
-                    }
-                    for i, q in enumerate(questions)
-                    if i in st.session_state["answers"]
-                ]
-                nlp_result = analyze_candidate_responses(client, pos_key, qa)
-                st.session_state["nlp_analysis"] = nlp_result
-
-                predictor = HRPredictor()
-                st.session_state["predictions"] = predictor.full_prediction(
-                    nlp_result, pos, cand, pos_key
-                )
-
-                # Guardar candidato na lista de comparação
-                entry = {
-                    "nome": cand["nome"],
-                    "vaga": pos["titulo"],
-                    "pos_key": pos_key,
-                    "nlp_analysis": nlp_result,
-                    "predictions": st.session_state["predictions"],
-                    "data": datetime.now().strftime("%d/%m/%Y %H:%M"),
-                }
-                # Atualizar se já existir (re-entrevista)
-                existing = [
-                    c
-                    for c in st.session_state["all_candidates"]
-                    if c["nome"] == cand["nome"] and c["pos_key"] == pos_key
-                ]
-                if existing:
-                    idx_e = st.session_state["all_candidates"].index(existing[0])
-                    st.session_state["all_candidates"][idx_e] = entry
-                else:
-                    st.session_state["all_candidates"].append(entry)
-            st.rerun()
-        render_results()
-
-
-def render_results():
+def render_results(pos, pos_key):
     nlp = st.session_state["nlp_analysis"]
     pred = st.session_state["predictions"]
     cand = st.session_state["candidate_info"]
-    pos_key = st.session_state["selected_position"]
-    pos = AVAILABLE_POSITIONS[pos_key]
 
     st.markdown(f"## ✅ Resultado: {cand['nome']}")
     st.markdown(f"**{pos['titulo']}** | {pos['departamento']}")
@@ -731,7 +495,7 @@ def render_results():
     c1, c2, c3 = st.columns(3)
     if c1.button("🎙️ Nova Entrevista", use_container_width=True):
         st.session_state.update(
-            selected_position=None,
+            selected_position_id=None,
             questions=[],
             answers={},
             current_question_idx=0,
@@ -742,6 +506,7 @@ def render_results():
             page="home",
             followup_mode=False,
             followup_question=None,
+            current_interview_id=None,
         )
         st.rerun()
     if c2.button("📊 Comparar Candidatos", use_container_width=True):
@@ -847,10 +612,34 @@ def generate_text_report(cand, pos, nlp, pred) -> str:
 
 
 def render_compare():
+    from src.database.session import SessionLocal
+    from src.database.crud import get_interviews_by_company
+    from src.auth.session_state import get_company_id
+    from src.pages.candidates_page import predictions_from_interview
+
     st.markdown("## 📊 Comparação de Candidatos")
     st.divider()
 
-    all_cands = st.session_state.get("all_candidates", [])
+    db = SessionLocal()
+    try:
+        rows = [
+            r for r in get_interviews_by_company(db, get_company_id())
+            if r["status"] == "concluida" and r.get("nlp_analysis")
+        ]
+    finally:
+        db.close()
+
+    all_cands = [
+        {
+            "nome": r["candidate_name"],
+            "vaga": r["position_title"],
+            "pos_key": r["interview_id"],
+            "nlp_analysis": r["nlp_analysis"],
+            "predictions": predictions_from_interview(r),
+            "data": r["date"],
+        }
+        for r in rows
+    ]
     if not all_cands:
         st.info(
             "Nenhum candidato entrevistado ainda. Realize entrevistas para ver o ranking aqui."
@@ -1109,10 +898,17 @@ def main():
         return
 
     render_sidebar()
+    from src.pages.company_settings_page import render_company_settings
+    from src.pages.positions_page import render_positions_page
+    from src.pages.interview_page import render_interview_page
+    from src.pages.candidates_page import render_candidates_page
     page_fn = {
         "home": render_home,
+        "settings": render_company_settings,
+        "positions": render_positions_page,
         "culture": render_culture,
-        "interview": render_interview,
+        "interview": render_interview_page,
+        "candidates": render_candidates_page,
         "compare": render_compare,
         "dashboard": render_dashboard,
     }

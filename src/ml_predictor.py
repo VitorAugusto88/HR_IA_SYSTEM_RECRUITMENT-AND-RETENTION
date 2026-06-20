@@ -11,27 +11,26 @@ import pandas as pd
 
 from src.config import POSITION_WEIGHTS
 
-MODELS_DIR = Path(__file__).parent.parent / "models"
+_GLOBAL_MODELS_DIR = Path("models")
 
 
 class HRPredictor:
     """Encapsula todos os modelos de ML para predicao de RH."""
 
-    def __init__(self):
-        self.attrition_model = joblib.load(MODELS_DIR / "attrition_model.joblib")
-        self.attrition_threshold = self._load_optional_artifact(
-            "attrition_threshold.joblib", 0.5
-        )
-        self.kmeans_model = joblib.load(MODELS_DIR / "kmeans_model.joblib")
-        self.scaler_cluster = joblib.load(MODELS_DIR / "scaler_cluster.joblib")
-        self.le_dict = joblib.load(MODELS_DIR / "label_encoders.joblib")
-        self.feature_cols = joblib.load(MODELS_DIR / "feature_cols.joblib")
-        self.cluster_features = joblib.load(MODELS_DIR / "cluster_features.joblib")
-        self.pca = joblib.load(MODELS_DIR / "pca_model.joblib")
-        self.cluster_names = self._load_optional_artifact("cluster_names.joblib", {})
+    def __init__(self, models_dir: Path = None):
+        self.models_dir = models_dir or _GLOBAL_MODELS_DIR
+        self.attrition_model = joblib.load(self.models_dir / "attrition_model.joblib")
+        self.attrition_threshold = self._load_optional("attrition_threshold.joblib", 0.5)
+        self.kmeans_model = joblib.load(self.models_dir / "kmeans_model.joblib")
+        self.scaler_cluster = joblib.load(self.models_dir / "scaler_cluster.joblib")
+        self.le_dict = joblib.load(self.models_dir / "label_encoders.joblib")
+        self.feature_cols = joblib.load(self.models_dir / "feature_cols.joblib")
+        self.cluster_features = joblib.load(self.models_dir / "cluster_features.joblib")
+        self.pca = joblib.load(self.models_dir / "pca_model.joblib")
+        self.cluster_names = self._load_optional("cluster_names.joblib", {})
 
-    def _load_optional_artifact(self, filename: str, default):
-        path = MODELS_DIR / filename
+    def _load_optional(self, filename: str, default):
+        path = self.models_dir / filename
         return joblib.load(path) if path.exists() else default
 
     def _resolve_cluster_labels(self) -> dict[int, str]:
@@ -258,6 +257,7 @@ class HRPredictor:
         position_info: dict,
         candidate_info: dict = None,
         position_key: str = None,
+        position_weights: dict = None,
     ) -> dict:
         """Executa todas as predicoes para um candidato."""
         candidate_df = self.build_candidate_features(
@@ -265,8 +265,13 @@ class HRPredictor:
         )
         attrition = self.predict_attrition(candidate_df)
         cluster = self.predict_cluster(candidate_df)
-        compatibility = self.calculate_compatibility_scores(nlp_scores, position_key)
-        explanation = self.get_score_explanation(nlp_scores, position_key)
+
+        if position_weights:
+            compatibility = self._compat_from_weights(nlp_scores, position_weights)
+            explanation = self._explain_from_weights(nlp_scores, position_weights)
+        else:
+            compatibility = self.calculate_compatibility_scores(nlp_scores, position_key)
+            explanation = self.get_score_explanation(nlp_scores, position_key)
 
         return {
             "attrition": attrition,
@@ -280,6 +285,46 @@ class HRPredictor:
                 "recomendacao": nlp_scores.get("recomendacao", ""),
                 "justificativa": nlp_scores.get("justificativa_recomendacao", ""),
             },
+        }
+
+    def _compat_from_weights(self, nlp_scores: dict, weights: dict) -> dict:
+        s = nlp_scores["scores"]
+        job = sum(s.get(k, 5) * w for k, w in weights.items()) / 10
+        culture = (
+            s.get("culture_fit",   5) * 0.30 + s.get("adaptability", 5) * 0.20
+            + s.get("teamwork",    5) * 0.20 + s.get("innovation",   5) * 0.15
+            + s.get("communication", 5) * 0.15
+        ) / 10
+        growth = (
+            s.get("growth_potential", 5) * 0.30 + s.get("leadership",    5) * 0.20
+            + s.get("adaptability",   5) * 0.20 + s.get("innovation",    5) * 0.15
+            + s.get("technical_skills", 5) * 0.15
+        ) / 10
+        return {
+            "compatibilidade_vaga":     round(job * 100, 1),
+            "compatibilidade_cultura":  round(culture * 100, 1),
+            "potencial_crescimento":    round(growth * 100, 1),
+        }
+
+    def _explain_from_weights(self, nlp_scores: dict, weights: dict) -> dict:
+        s = nlp_scores["scores"]
+        labels = {
+            "technical_skills": "Habilidades Técnicas", "communication": "Comunicação",
+            "teamwork": "Trabalho em Equipe", "soft_skills": "Soft Skills",
+            "growth_potential": "Potencial de Crescimento",
+        }
+        contribs = sorted(
+            [{"fator": labels.get(k, k), "score": round(s.get(k, 5), 1),
+              "peso": round(w, 2), "contribuicao": round(s.get(k, 5) * w, 2)}
+             for k, w in weights.items()],
+            key=lambda x: x["contribuicao"], reverse=True,
+        )
+        strengths  = [c for c in contribs if c["score"] >= 7.5]
+        weaknesses = [c for c in contribs if c["score"] < 5.5]
+        return {
+            "contributions": contribs,
+            "top_strength":  strengths[0]["fator"]  if strengths  else "N/A",
+            "top_weakness":  weaknesses[0]["fator"] if weaknesses else "Nenhuma crítica",
         }
 
 

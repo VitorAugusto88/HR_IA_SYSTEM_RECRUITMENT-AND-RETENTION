@@ -1,215 +1,231 @@
-# TechNova HR — Sistema de Recrutamento com IA & Machine Learning
+# TechNova HR - Projeto demonstrativo de recrutamento com IA e Machine Learning
 
-> Sistema inteligente de RH que combina **Machine Learning**, **NLP via Claude (Anthropic)** e **análise preditiva** para auxiliar no processo de recrutamento e seleção de candidatos.
+TechNova HR e um projeto demonstrativo/portfolio que simula uma plataforma de People Analytics e recrutamento inteligente. O sistema combina uma interface web em Streamlit, persistencia em SQLite, fluxos de entrevista com IA generativa e modelos de Machine Learning para apoiar a avaliacao de candidatos e a analise de retencao de colaboradores.
 
----
+O objetivo do projeto e demonstrar, de forma pratica, como integrar produto, banco de dados, NLP, Machine Learning, testes automatizados e desenvolvimento assistido por inteligencia artificial em uma aplicacao funcional.
 
-## Visão Geral
+## O que o sistema faz
 
-O TechNova HR automatiza e enriquece o processo de entrevistas: gera perguntas personalizadas por vaga com IA, analisa as respostas do candidato com NLP e produz previsões sobre compatibilidade, fit cultural e potencial. Além disso, treina um modelo de **retenção** com o histórico de funcionários da empresa para apontar quem está em risco de sair — tudo em uma interface web interativa construída com Streamlit.
+- Permite cadastrar uma empresa e autenticar usuarios administradores.
+- Mantem dados isolados por empresa usando `company_id`.
+- Permite configurar cultura organizacional, valores, beneficios e perfil ideal.
+- Permite criar, listar e excluir vagas com habilidades tecnicas, comportamentais e pesos de avaliacao.
+- Gera entrevistas personalizadas com IA a partir da vaga e da cultura da empresa.
+- Permite registrar respostas de candidatos e gerar perguntas de follow-up.
+- Analisa respostas com NLP e retorna scores, pontos fortes, pontos de atencao e recomendacao.
+- Calcula compatibilidade com a vaga, fit cultural, potencial de crescimento e perfil de cluster.
+- Lista candidatos entrevistados e permite reabrir o veredito de entrevistas concluidas.
+- Compara candidatos por score composto e ranking.
+- Treina um modelo de retencao por empresa a partir de um CSV de funcionarios.
+- Mostra dashboard de risco de saida dos funcionarios ativos quando ha modelo treinado.
 
----
+## Uso de IA
 
-## Funcionalidades
+O projeto usa a API da Anthropic/Claude para tarefas de NLP no fluxo de entrevista:
 
-### Entrevista com IA
-- Geração automática de **8 perguntas personalizadas** por vaga e cultura da empresa usando **Claude Haiku** (Anthropic)
-- Distribuição equilibrada: 2 técnicas · 2 comportamentais · 2 de cultura · 2 situacionais
-- **Follow-up dinâmico**: botão que aciona a IA para aprofundar uma resposta em tempo real
-- Registro completo do candidato: nome, idade, anos de experiência, escolaridade e número de empresas anteriores
+- `claude-haiku-4-5-20251001`: geracao de perguntas e follow-ups.
+- `claude-sonnet-4-6`: analise das respostas do candidato e producao dos scores.
 
-### Análise do Candidato com Machine Learning
-- **Clustering K-Means** para identificação automática do perfil comportamental do candidato
-- **Compatibilidade com a vaga** calculada com pesos específicos por cargo (ex.: Eng. ML valoriza 50% técnico; PM valoriza 30% comunicação)
-- **Fit cultural** com a empresa
-- **Potencial de crescimento** baseado nos scores extraídos da entrevista pelo **Claude Sonnet** (Anthropic)
-- **Explicação dos fatores**: barras visuais mostrando o peso de cada competência no score final
+A IA recebe informacoes da vaga, cultura da empresa e respostas da entrevista, retornando estruturas JSON usadas pelo sistema para compor a avaliacao final.
 
-### Retenção do Time (modelo da empresa)
-- A empresa envia o **histórico de funcionários** (CSV/Excel) marcando quem ficou e quem saiu
-- Treino com **XGBoost otimizado via Optuna**, SMOTE no pipeline e threshold calibrado pela curva Precision-Recall (mesma metodologia do notebook)
-- O sistema aponta **quais funcionários ativos estão em risco de sair**, com métricas e faixas de risco no Dashboard
-- Colunas acessíveis (salário, tempo de casa, idade, faltas, etc.), com mapeamento de nomes em PT/EN. Dados ficam **privados por empresa**
+## Uso de Machine Learning
 
-### Comparação e Ranking
-- Avalie múltiplos candidatos para a mesma vaga e compare lado a lado
-- **Ranking automático** com Score Composto ponderado:
-  ```
-  Score = Compat. Vaga × 40% + Fit Cultural × 30% + Potencial × 30%
-  ```
-- Exportação do ranking em `.xlsx`
+O projeto contem dois caminhos principais de ML:
 
-### Exportação de Relatório
-- **Relatório individual em `.txt`** com métricas completas, pontos fortes, pontos de atenção e justificativa da recomendação (APROVADO / APROVADO COM RESSALVAS / REPROVADO)
+- Avaliacao de candidatos: usa artefatos globais em `models/` para predicao de risco, clustering e calculo de compatibilidade.
+- Modelo de retencao por empresa: a empresa envia um CSV historico de funcionarios com a coluna `Saiu`, e o sistema treina um modelo privado em `models/companies/<company_id>/`.
 
-### Dashboard Analytics
-- 5 gráficos interativos sobre a base histórica de RH da TechNova
-- Filtros por departamento e status de attrition
-- Distribuição de idade, salário por departamento, taxa de attrition por área, dispersão Culture Fit × Engajamento e boxplots de scores comportamentais
+O treinamento de retencao inclui:
 
----
+- Normalizacao de colunas em portugues e ingles.
+- Validacao de schema minimo.
+- SMOTE dentro do pipeline.
+- Comparacao entre Logistic Regression, Random Forest, Gradient Boosting e XGBoost.
+- Otimizacao de XGBoost com Optuna.
+- Calibracao de threshold por curva Precision-Recall.
+- K-Means com escolha de K por Silhouette Score.
+- PCA para suporte a visualizacao dos clusters.
 
-## Vagas Disponíveis
+Ha um CSV de exemplo em:
 
-| Cargo | Departamento | Nível | Faixa Salarial |
-|---|---|---|---|
-| Engenheiro(a) de Software | Technology | Pleno | R$ 8.000 – R$ 14.000 |
-| Analista de Dados | Research & Development | Sênior | R$ 10.000 – R$ 18.000 |
-| Gerente de Projetos | Sales | Sênior | R$ 12.000 – R$ 20.000 |
-| Analista de RH | Human Resources | Pleno | R$ 5.000 – R$ 9.000 |
-| Designer UX/UI | Research & Development | Pleno | R$ 7.000 – R$ 13.000 |
-| Engenheiro(a) de Machine Learning | Research & Development | Sênior | R$ 15.000 – R$ 25.000 |
-| Product Manager | Technology | Sênior | R$ 12.000 – R$ 22.000 |
-
----
-
-## Modelos e Tecnologias de IA
-
-| Componente | Tecnologia | Finalidade |
-|---|---|---|
-| Geração de perguntas e follow-ups | Claude Haiku (`claude-haiku-4-5-20251001`) | Rápido e eficiente para tarefas de geração |
-| Análise de respostas e scoring NLP | Claude Sonnet (`claude-sonnet-4-6`) | Maior precisão na avaliação comportamental |
-| Previsão de attrition | XGBoost + Optuna | Classificação de risco de desligamento |
-| Perfil do candidato | K-Means | Segmentação em clusters comportamentais |
-| Visualização dos clusters | PCA (2 componentes) | Redução de dimensionalidade para gráficos |
-
-### Diferenciais do treinamento (notebook)
-- **SMOTE dentro do pipeline** (`ImbPipeline`): balanceamento da classe minoritária dentro de cada fold — sem vazamento de dados entre treino e validação
-- **Optuna** (20 trials): otimização bayesiana de 9 hiperparâmetros do XGBoost com avaliação out-of-fold honesta
-- **Threshold calibrado pela curva Precision-Recall**: ponto de corte escolhido no treino, nunca no teste
-- **K automático**: número de clusters definido pelo Silhouette Score, sem arbitrariedade manual
-- **Nomes de clusters dinâmicos**: atribuídos com base nos scores médios reais de cada grupo
-
----
-
-## Estrutura do Projeto
-
+```text
+data/exemplo_funcionarios.csv
 ```
+
+Colunas aceitas incluem, por exemplo:
+
+```text
+Nome, Idade, Salario, TempoEmpresa, Faltas, HorasExtras, Departamento, Saiu
+```
+
+A coluna `Saiu` deve usar:
+
+- `0`: funcionario ativo.
+- `1`: funcionario que saiu.
+
+## Tecnologias principais
+
+- Python
+- Streamlit
+- SQLite
+- SQLAlchemy
+- Pandas
+- NumPy
+- Scikit-learn
+- XGBoost
+- Imbalanced-learn
+- Optuna
+- Plotly
+- Joblib
+- Anthropic SDK
+- Pytest
+
+## Estrutura do projeto
+
+```text
 TECH_NOVA_IA_SYSTEM/
-│
-├── app.py                              # Interface Streamlit — ponto de entrada
-│
-├── notebooks/
-│   ├── 02_analise_exploratoria.ipynb   # EDA completa + treinamento dos modelos
-│   └── old/                            # Versões anteriores (referência)
-│
-├── src/
-│   ├── config.py                       # Cultura da empresa, vagas e pesos por cargo
-│   ├── generate_dataset.py             # Gerador do dataset de RH sintético
-│   ├── nlp_engine.py                   # Motor NLP com Claude (Anthropic)
-│   ├── ml_predictor.py                 # Predições, explicações e ranking de candidatos
-│   └── __init__.py
-│
-├── models/                             # Artefatos treinados — gerados pelo notebook
-│   ├── attrition_model.joblib          # Pipeline XGBoost (SMOTE + modelo)
-│   ├── attrition_threshold.joblib      # Threshold calibrado pela curva PR
-│   ├── kmeans_model.joblib             # Modelo K-Means treinado
-│   ├── scaler_cluster.joblib           # StandardScaler para clustering
-│   ├── scaler_classification.joblib    # StandardScaler para classificação (Logistic Regression)
-│   ├── label_encoders.joblib           # Encoders por coluna categórica
-│   ├── feature_cols.joblib             # Lista de features do modelo de attrition
-│   ├── cluster_features.joblib         # Lista de features do clustering
-│   ├── pca_model.joblib                # PCA (2 componentes)
-│   └── cluster_names.joblib            # Nomes dos clusters gerados automaticamente
-│
-├── data/
-│   └── hr_dataset.csv                  # Dataset gerado por generate_dataset.py
-│
-├── assets/                             # Gráficos gerados pelo notebook (.png)
-│
-├── requirements.txt                    # Dependências com versões fixadas
-├── .env                                # Chave de API (não versionado)
-└── .gitignore
+|-- app.py                         # Entrada principal do Streamlit
+|-- requirements.txt               # Dependencias do projeto
+|-- technova_hr.db                 # Banco SQLite local
+|-- data/
+|   `-- exemplo_funcionarios.csv   # CSV de exemplo para treino de retencao
+|-- models/
+|   |-- *.joblib                   # Artefatos globais de ML
+|   `-- companies/                 # Modelos treinados por empresa
+|-- src/
+|   |-- auth/                      # Login, registro e sessao
+|   |-- database/                  # Configuracao, modelos ORM e CRUD
+|   |-- ml/                        # Treino, selecao e retencao
+|   |-- pages/                     # Paginas do Streamlit
+|   |-- config.py                  # Cultura/vagas base de exemplo
+|   |-- generate_dataset.py        # Gerador de dataset sintetico
+|   |-- ml_predictor.py            # Predicoes e ranking de candidatos
+|   `-- nlp_engine.py              # Integracao com Claude
+|-- tests/                         # Testes automatizados
+|-- notebooks/                     # Analises e experimentos de ML
+`-- assets/                        # Graficos e imagens gerados
 ```
 
----
+## Como executar
 
-## Pré-requisitos
+### 1. Criar e ativar o ambiente virtual
 
-- Python 3.10 ou superior
-- Chave de API da Anthropic — obtenha em [console.anthropic.com](https://console.anthropic.com)
-
----
-
-## Instalação e Execução
-
-### 1. Clone o repositório e crie o ambiente virtual
+No Windows:
 
 ```bash
-git clone <url-do-repositorio>
-cd TECH_NOVA_IA_SYSTEM
-
 python -m venv venv
-
-# Windows
 venv\Scripts\activate
+```
 
-# Linux / macOS
+No Linux/macOS:
+
+```bash
+python -m venv venv
 source venv/bin/activate
 ```
 
-### 2. Instale as dependências
+### 2. Instalar dependencias
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 3. Configure a chave de API
+### 3. Configurar variaveis de ambiente
 
-Crie um arquivo `.env` na raiz do projeto:
+Crie um arquivo `.env` na raiz do projeto ou copie o `.env.example`.
 
-Para guardar sua chave da Anthoipc.
-ANTHROPIC_API_KEY=sua-chave-aqui
+Exemplo:
+
+```env
+DATABASE_URL=sqlite:///./technova_hr.db
+SQLALCHEMY_ECHO=False
+ANTHROPIC_API_KEY=sua_chave_aqui
 ```
-Para usa-la insira na sidebar do projeto após executa-lo.
 
-### 4. Execute o app
+A chave tambem pode ser informada pela sidebar do app depois que ele estiver rodando.
+
+### 4. Rodar a aplicacao
 
 ```bash
 streamlit run app.py
 ```
 
-O app abre automaticamente em `http://localhost:8501`.
+O Streamlit abrira em:
 
----
-
-## Como Usar o Sistema
-
-1. Insira sua **Anthropic API Key** na sidebar 
-2. Na página **Início**, escolha uma vaga e clique em *Iniciar Entrevista*
-3. Preencha os dados do candidato e aguarde a IA gerar as perguntas
-4. Registre as respostas — use o botão **Follow-up** para aprofundar respostas quando necessário
-5. Ao finalizar, visualize o resultado: recomendação, radar de competências, gauges de ML e explicação dos fatores
-6. Baixe o **relatório em `.txt`** ou acesse **Comparar Candidatos** para ver o ranking entre entrevistados
-7. Explore o **Dashboard Analytics** para insights sobre a base histórica de RH
-
----
-
-## Dependências Principais
-
-| Biblioteca | Versão | Uso |
-|---|---|---|
-| streamlit | 1.56.0 | Interface web interativa |
-| anthropic | 0.95.0 | NLP com Claude Haiku e Sonnet |
-| xgboost | 3.2.0 | Modelo de classificação de attrition |
-| scikit-learn | 1.8.0 | Pré-processamento, clustering e métricas |
-| imbalanced-learn | 0.14.1 | SMOTE dentro do pipeline |
-| optuna | 4.8.0 | Otimização bayesiana de hiperparâmetros |
-| plotly | 6.7.0 | Gráficos interativos |
-| pandas | 3.0.2 | Manipulação de dados |
-| numpy | 2.4.4 | Operações numéricas |
-| matplotlib / seaborn | 3.10.8 / 0.13.2 | Gráficos do notebook |
-| joblib | 1.5.3 | Serialização dos artefatos treinados |
-| shap | 0.51.0 | Disponível para explicabilidade futura |
-| nbconvert | 7.17.1 | Execução do notebook via linha de comando |
-
----
-
-
+```text
+http://localhost:8501
 ```
 
+## Como testar manualmente
 
-## Sobre a Empresa Configurada
+1. Execute o app com `streamlit run app.py`.
+2. Cadastre uma empresa na tela inicial.
+3. Configure a cultura da empresa em `Minha Empresa`.
+4. Crie uma vaga em `Vagas`.
+5. Informe a `Anthropic API Key` na sidebar.
+6. Inicie uma entrevista pela pagina inicial.
+7. Preencha os dados do candidato.
+8. Responda as perguntas geradas pela IA.
+9. Finalize a entrevista e visualize o veredito.
+10. Acesse `Candidatos` para reabrir entrevistas salvas.
+11. Acesse `Modelo ML` e envie `data/exemplo_funcionarios.csv` para treinar o modelo de retencao.
+12. Acesse `Dashboard Analytics` para ver os funcionarios ativos por faixa de risco.
 
-**TechNova Solutions** — empresa de tecnologia com ambiente híbrido (3 dias presencial · 2 remoto), liderança servidora e foco em inovação, colaboração e diversidade.
-A cultura, os valores e o perfil ideal de profissional da TechNova são usados diretamente nos prompts enviados ao Claude para gerar perguntas contextualizadas e avaliar o alinhamento de cada candidato com a organização.
+## Como rodar os testes automatizados
+
+Com o ambiente virtual ativo e as dependencias instaladas:
+
+```bash
+pytest
+```
+
+Os testes cobrem:
+
+- Hash e verificacao de senha.
+- Cadastro e login.
+- Modelos SQLAlchemy.
+- CRUD com isolamento por empresa.
+- Persistencia de entrevistas e resultados.
+- Registro e selecao de modelos ativos.
+- Contratos do motor NLP.
+- Normalizacao e validacao do CSV de treinamento.
+- Treinamento de modelo por empresa.
+- Selecao entre modelo global e modelo da empresa.
+- Scoring de retencao.
+- Predicao e ranking de candidatos.
+
+## Desenvolvimento com IA e TDD
+
+Este projeto foi desenvolvido com apoio de inteligencia artificial durante o processo de implementacao, revisao e documentacao. A IA foi usada como ferramenta de apoio tecnico, auxiliando na estruturacao de codigo, investigacao de bugs, escrita de testes e evolucao incremental do sistema.
+
+O desenvolvimento seguiu o metodo Test-Driven Development (TDD) em partes importantes do projeto: os comportamentos esperados foram transformados em testes automatizados antes ou durante a implementacao, e a evolucao do codigo foi guiada por ciclos de teste, correcao e refatoracao.
+
+Essa abordagem ajudou a manter contratos mais claros para autenticacao, banco de dados, CRUD, Machine Learning e integracao com o motor de NLP.
+
+## Observacoes importantes
+
+- Este e um projeto demonstrativo/portfolio, nao um produto final pronto para uso comercial em producao.
+- As avaliacoes de candidatos feitas por IA e ML devem ser tratadas como apoio a decisao, nunca como decisao automatica definitiva.
+- O sistema trabalha com dados sensiveis de pessoas; em um ambiente real seria necessario reforcar seguranca, privacidade, auditoria, consentimento e conformidade legal.
+- Os modelos em `models/` sao artefatos locais usados para demonstracao.
+- O banco padrao e SQLite para simplificar a execucao local.
+
+## Status do projeto
+
+O sistema possui um fluxo funcional completo para demonstracao local:
+
+- Cadastro e login.
+- Configuracao de empresa.
+- Cadastro de vagas.
+- Entrevistas com IA.
+- Analise e ranking de candidatos.
+- Treinamento de modelo de retencao por CSV.
+- Dashboard de risco de saida.
+- Testes automatizados com Pytest.
+
+## Nota
+
+- Esse projeto é uma evolução direta do presente no meu repositório
+- "HR_SYSTEM_WITH_IA_ANALYSIS_ML" cujo o foco é mais treinamento de modelo e análise de dados
+- Vale Conferir!
+- Obrigado! 

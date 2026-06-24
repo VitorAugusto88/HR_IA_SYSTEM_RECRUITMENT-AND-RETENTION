@@ -344,14 +344,12 @@ def compare_candidates(candidates: list[dict]) -> pd.DataFrame:
                 "Recomendacao": nlp.get("recomendacao", "N/A"),
                 "Compat. Vaga (%)": compat["compatibilidade_vaga"],
                 "Fit Cultural (%)": compat["compatibilidade_cultura"],
-                "Risco Saida (%)": round(pred["attrition"]["probabilidade_sair"] * 100, 1),
                 "Potencial (%)": compat["potencial_crescimento"],
                 "Perfil Cluster": pred["cluster"]["perfil"],
                 "Score Composto": round(
-                    compat["compatibilidade_vaga"] * 0.35
-                    + compat["compatibilidade_cultura"] * 0.25
-                    + compat["potencial_crescimento"] * 0.25
-                    + (100 - pred["attrition"]["probabilidade_sair"] * 100) * 0.15,
+                    compat["compatibilidade_vaga"] * 0.40
+                    + compat["compatibilidade_cultura"] * 0.30
+                    + compat["potencial_crescimento"] * 0.30,
                     1,
                 ),
             }

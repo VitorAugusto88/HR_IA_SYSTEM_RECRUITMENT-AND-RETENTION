@@ -9,5 +9,8 @@ Dockerfile
 # Databases
 *.db
 
+# Dados e modelos de retenção por empresa (privacidade / LGPD)
+models/companies/
+
 Claude.md
 docs

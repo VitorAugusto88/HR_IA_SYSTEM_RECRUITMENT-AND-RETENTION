@@ -16,7 +16,6 @@ from io import BytesIO
 
 sys.path.insert(0, os.path.dirname(__file__))
 
-from src.config import COMPANY_CULTURE
 from src.ml_predictor import compare_candidates
 
 GREEN = "#059669"
@@ -126,11 +125,11 @@ def render_sidebar():
             "home": "🏠 Início",
             "settings": "⚙️ Minha Empresa",
             "positions": "📋 Vagas",
-            "culture": "🏢 Cultura",
             "interview": "🎙️ Nova Entrevista",
             "candidates": "👥 Candidatos",
             "compare": "📊 Comparar Candidatos",
             "dashboard": "📈 Dashboard Analytics",
+            "ml_training": "🤖 Modelo ML",
         }
         for key, label in pages.items():
             if st.button(label, use_container_width=True, key=f"nav_{key}"):
@@ -187,7 +186,7 @@ def render_home():
     steps = [
         ("1", "Cadastre a Vaga", "Defina pesos de avaliação por cargo."),
         ("2", "Entreviste", "IA gera perguntas + follow-ups dinâmicos."),
-        ("3", "Analise os Resultados", "ML prevê compatibilidade e risco de saída."),
+        ("3", "Analise os Resultados", "ML prevê compatibilidade, fit cultural e potencial."),
         ("4", "Compare Candidatos", "Ranking automático entre todos os entrevistados."),
     ]
     for col, (num, title, desc) in zip(cols, steps):
@@ -227,57 +226,6 @@ def render_home():
                 st.rerun()
 
 
-def render_culture():
-    st.markdown("## 🏢 Cultura da TechNova Solutions")
-    st.divider()
-    c1, c2 = st.columns(2)
-    with c1:
-        st.markdown("### Missão")
-        st.info(COMPANY_CULTURE["missao"])
-        st.markdown("### Valores")
-        for v in COMPANY_CULTURE["valores"]:
-            st.markdown(f"- {v}")
-        st.markdown(
-            f"### Ambiente\n**Modelo:** {COMPANY_CULTURE['ambiente']}  \n"
-            f"**Liderança:** {COMPANY_CULTURE['estilo_lideranca']}  \n"
-            f"**Comunicação:** {COMPANY_CULTURE['tom_comunicacao']}"
-        )
-    with c2:
-        st.markdown("### Perfil Ideal")
-        for k, v in COMPANY_CULTURE["perfil_ideal"].items():
-            st.markdown(f"**{k.replace('_',' ').title()}:** {v}")
-        st.markdown("### Benefícios")
-        for b in COMPANY_CULTURE["beneficios"]:
-            st.markdown(f"- {b}")
-
-    cats = [
-        "Inovação",
-        "Colaboração",
-        "Transparência",
-        "Diversidade",
-        "Equilíbrio",
-        "Aprendizado",
-        "Resultados",
-    ]
-    vals = [9, 9, 8, 9, 8, 9, 8]
-    fig = go.Figure(
-        go.Scatterpolar(
-            r=vals + [vals[0]],
-            theta=cats + [cats[0]],
-            fill="toself",
-            fillcolor="rgba(5,150,105,.12)",
-            line=dict(color=GREEN, width=2),
-        )
-    )
-    fig.update_layout(
-        polar=dict(radialaxis=dict(visible=True, range=[0, 10]), bgcolor="white"),
-        height=400,
-        paper_bgcolor="white",
-        font=dict(color=DARK),
-    )
-    st.plotly_chart(fig, use_container_width=True)
-
-
 def render_results(pos, pos_key):
     nlp = st.session_state["nlp_analysis"]
     pred = st.session_state["predictions"]
@@ -304,8 +252,7 @@ def render_results(pos, pos_key):
 
     # Métricas
     compat = pred["compatibility"]
-    attr = pred["attrition"]
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2, c3 = st.columns(3)
     c1.metric(
         "Compat. Vaga",
         f"{compat['compatibilidade_vaga']:.0f}%",
@@ -317,19 +264,9 @@ def render_results(pos, pos_key):
         delta="Aprovado" if compat["compatibilidade_cultura"] >= 65 else "Atenção",
     )
     c3.metric(
-        "Risco de Saída",
-        f"{attr['probabilidade_sair']:.0%}",
-        delta=f"Risco {attr['risco']}",
-        delta_color="inverse",
-    )
-    c4.metric(
         "Potencial",
         f"{compat['potencial_crescimento']:.0f}%",
         delta="Alto" if compat["potencial_crescimento"] >= 75 else "Regular",
-    )
-    st.caption(
-        f"Threshold do modelo de attrition: {attr.get('threshold_modelo', 0.5):.3f} | "
-        f"Predicao operacional: {'maior risco de saida' if attr.get('predicao_binaria') else 'maior chance de permanencia'}"
     )
 
     st.divider()
@@ -390,33 +327,23 @@ def render_results(pos, pos_key):
         st.plotly_chart(fig, use_container_width=True)
 
     with c2:
-        fig = make_subplots(rows=2, cols=2, specs=[[{"type": "indicator"}] * 2] * 2)
+        fig = make_subplots(rows=1, cols=3, specs=[[{"type": "indicator"}] * 3])
         for row, col, val, title, bar_color in [
             (1, 1, compat["compatibilidade_vaga"], "Compat. Vaga", GREEN),
             (1, 2, compat["compatibilidade_cultura"], "Fit Cultural", "#10b981"),
-            (2, 1, attr["probabilidade_sair"] * 100, "Risco Saída", RED),
-            (2, 2, compat["potencial_crescimento"], "Potencial", GREEN_DARK),
+            (1, 3, compat["potencial_crescimento"], "Potencial", GREEN_DARK),
         ]:
-            is_risk = title == "Risco Saída"
-            steps = (
-                [
-                    {"range": [0, 25], "color": "#d1fae5"},
-                    {"range": [25, 40], "color": "#fef9c3"},
-                    {"range": [40, 100], "color": "#fecaca"},
-                ]
-                if is_risk
-                else [
-                    {"range": [0, 50], "color": "#fecaca"},
-                    {"range": [50, 70], "color": "#fef9c3"},
-                    {"range": [70, 100], "color": "#d1fae5"},
-                ]
-            )
+            steps = [
+                {"range": [0, 50], "color": "#fecaca"},
+                {"range": [50, 70], "color": "#fef9c3"},
+                {"range": [70, 100], "color": "#d1fae5"},
+            ]
             fig.add_trace(
                 go.Indicator(
                     mode="gauge+number",
                     value=val,
                     title={"text": title, "font": {"size": 13, "color": DARK}},
-                    number={"font": {"color": RED if is_risk else GREEN_DARK}},
+                    number={"font": {"color": GREEN_DARK}},
                     gauge={
                         "axis": {"range": [0, 100]},
                         "bar": {"color": bar_color},
@@ -520,7 +447,6 @@ def render_results(pos, pos_key):
 def generate_text_report(cand, pos, nlp, pred) -> str:
     """Gera um relatório textual estruturado do candidato."""
     compat = pred["compatibility"]
-    attr = pred["attrition"]
     cluster = pred["cluster"]
     exp = pred.get("explanation", {})
     lines = [
@@ -549,7 +475,6 @@ def generate_text_report(cand, pos, nlp, pred) -> str:
         f"Compatibilidade com a Vaga: {compat['compatibilidade_vaga']:.1f}%",
         f"Fit Cultural:               {compat['compatibilidade_cultura']:.1f}%",
         f"Potencial de Crescimento:   {compat['potencial_crescimento']:.1f}%",
-        f"Risco de Saída:             {attr['probabilidade_sair']:.1%} ({attr['risco']})",
         f"Perfil Cluster:             {cluster['perfil']}",
         "",
         "─" * 60,
@@ -723,7 +648,6 @@ def render_compare():
         "Compat. Vaga (%)",
         "Fit Cultural (%)",
         "Potencial (%)",
-        "Risco Saida (%)"
     ]:
         if col in df_export.columns:
          df_export[col] = df_export[col] / 100
@@ -745,7 +669,6 @@ def render_compare():
                 "Compat. Vaga (%)",
                 "Fit Cultural (%)",
                 "Potencial (%)",
-                "Risco Saida (%)"
             ]:
                 for row in range(2, len(df_export) + 2):
                     ws.cell(row=row, column=col_idx).number_format = "0.0%"
@@ -765,6 +688,109 @@ def render_dashboard():
     st.markdown("## 📈 Dashboard Analytics")
     st.divider()
 
+    from src.database.session import SessionLocal
+    from src.auth.session_state import get_company_id
+    from src.ml.selector import ModelSelector
+    from src.ml.retention import score_active_employees
+
+    db = SessionLocal()
+    try:
+        company_id = get_company_id()
+        has_model = ModelSelector(db, company_id).has_company_model()
+        result = score_active_employees(db, company_id) if has_model else None
+    finally:
+        db.close()
+
+    if result is not None:
+        _render_retention_dashboard(company_id, result)
+    else:
+        st.info(
+            "📌 Exibindo **dados de exemplo** (base global) para ilustrar como a "
+            "análise do seu time aparecerá. Treine seu modelo em **🤖 Modelo de "
+            "Retenção da Empresa** para ver a retenção real dos seus funcionários."
+        )
+        _render_global_example()
+
+
+def _render_retention_dashboard(company_id: str, result: dict) -> None:
+    from src.ml.selector import ModelSelector
+    from src.ml.trainer import normalize_columns
+
+    summary = result["summary"]
+    employees = result["employees"]
+
+    out = ModelSelector.company_models_dir(company_id)
+    df = normalize_columns(pd.read_csv(out / "dataset.csv"))
+    desligados = int((df["Saiu"] == 1).sum()) if "Saiu" in df.columns else 0
+
+    st.markdown("### 👥 Retenção do Time")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Funcionários ativos", summary["total_ativos"])
+    c2.metric("Em risco alto", summary["por_faixa"]["alto"])
+    c3.metric("Risco médio do time", f"{summary['risco_medio']:.0%}")
+    c4.metric("Desligados (histórico)", desligados)
+
+    st.caption(
+        "⚠️ Estimativa estatística de apoio à decisão, não determinística. Use como "
+        "sinal para conversas de desenvolvimento e retenção, não como julgamento."
+    )
+
+    st.divider()
+    st.markdown("### 🚨 Funcionários em Risco")
+    faixa_icon = {"alto": "🔴", "medio": "🟡", "baixo": "🟢"}
+    if employees:
+        display_rows = []
+        for e in employees:
+            row = {"Funcionário": e["nome"],
+                   "Risco": f"{e['risco']:.0%}",
+                   "Faixa": f"{faixa_icon.get(e['faixa'],'')} {e['faixa'].capitalize()}"}
+            for extra in ("Salario", "TempoEmpresaAnos", "Idade", "Faltas12m"):
+                if extra in e:
+                    row[extra] = e[extra]
+            display_rows.append(row)
+        st.dataframe(pd.DataFrame(display_rows), use_container_width=True, height=380)
+    else:
+        st.info("Nenhum funcionário ativo encontrado na planilha.")
+
+    tpl = dict(paper_bgcolor="white", plot_bgcolor="white", font=dict(color=DARK))
+
+    st.divider()
+    c1, c2 = st.columns(2)
+
+    # Distribuição por faixa de risco
+    faixa_df = pd.DataFrame(
+        {"Faixa": ["Alto", "Médio", "Baixo"],
+         "Funcionários": [summary["por_faixa"]["alto"],
+                          summary["por_faixa"]["medio"],
+                          summary["por_faixa"]["baixo"]]}
+    )
+    fig = px.bar(faixa_df, x="Faixa", y="Funcionários",
+                 title="Funcionários ativos por faixa de risco",
+                 color="Faixa",
+                 color_discrete_map={"Alto": RED, "Médio": "#f59e0b", "Baixo": GREEN})
+    fig.update_layout(showlegend=False, **tpl)
+    c1.plotly_chart(fig, use_container_width=True)
+
+    # Attrition histórico por departamento (se a coluna existir)
+    if "Departamento" in df.columns and "Saiu" in df.columns:
+        abd = df.groupby("Departamento")["Saiu"].mean().reset_index()
+        fig = px.bar(abd, x="Departamento", y="Saiu",
+                     title="Taxa de saída (histórico) por departamento",
+                     color="Saiu", color_continuous_scale=["#d1fae5", "#dc2626"])
+        fig.update_layout(yaxis_tickformat=".0%", **tpl)
+        c2.plotly_chart(fig, use_container_width=True)
+    elif "Salario" in df.columns:
+        fig = px.box(df, x="Saiu", y="Salario",
+                     title="Salário: quem ficou (0) vs quem saiu (1)",
+                     color="Saiu", color_discrete_map={0: GREEN, 1: RED})
+        fig.update_layout(**tpl)
+        c2.plotly_chart(fig, use_container_width=True)
+
+    with st.expander("📋 Histórico enviado (dados brutos)"):
+        st.dataframe(df, use_container_width=True, height=400)
+
+
+def _render_global_example():
     try:
         df = pd.read_csv("data/hr_dataset.csv")
     except FileNotFoundError:
@@ -902,15 +928,16 @@ def main():
     from src.pages.positions_page import render_positions_page
     from src.pages.interview_page import render_interview_page
     from src.pages.candidates_page import render_candidates_page
+    from src.pages.ml_training_page import render_ml_training_page
     page_fn = {
         "home": render_home,
         "settings": render_company_settings,
         "positions": render_positions_page,
-        "culture": render_culture,
         "interview": render_interview_page,
         "candidates": render_candidates_page,
         "compare": render_compare,
         "dashboard": render_dashboard,
+        "ml_training": render_ml_training_page,
     }
     page_fn.get(st.session_state["page"], render_home)()
 

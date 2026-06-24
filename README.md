@@ -6,7 +6,7 @@
 
 ## Visão Geral
 
-O TechNova HR automatiza e enriquece o processo de entrevistas: gera perguntas personalizadas por vaga com IA, analisa as respostas do candidato com NLP e produz previsões sobre compatibilidade, fit cultural, risco de desligamento e perfil comportamental — tudo em uma interface web interativa construída com Streamlit.
+O TechNova HR automatiza e enriquece o processo de entrevistas: gera perguntas personalizadas por vaga com IA, analisa as respostas do candidato com NLP e produz previsões sobre compatibilidade, fit cultural e potencial. Além disso, treina um modelo de **retenção** com o histórico de funcionários da empresa para apontar quem está em risco de sair — tudo em uma interface web interativa construída com Streamlit.
 
 ---
 
@@ -18,19 +18,24 @@ O TechNova HR automatiza e enriquece o processo de entrevistas: gera perguntas p
 - **Follow-up dinâmico**: botão que aciona a IA para aprofundar uma resposta em tempo real
 - Registro completo do candidato: nome, idade, anos de experiência, escolaridade e número de empresas anteriores
 
-### Análise com Machine Learning
-- **Previsão de attrition** (risco de desligamento) com XGBoost otimizado via Optuna, avaliado por predições out-of-fold
+### Análise do Candidato com Machine Learning
 - **Clustering K-Means** para identificação automática do perfil comportamental do candidato
 - **Compatibilidade com a vaga** calculada com pesos específicos por cargo (ex.: Eng. ML valoriza 50% técnico; PM valoriza 30% comunicação)
-- **Fit cultural** com a TechNova Solutions
+- **Fit cultural** com a empresa
 - **Potencial de crescimento** baseado nos scores extraídos da entrevista pelo **Claude Sonnet** (Anthropic)
 - **Explicação dos fatores**: barras visuais mostrando o peso de cada competência no score final
+
+### Retenção do Time (modelo da empresa)
+- A empresa envia o **histórico de funcionários** (CSV/Excel) marcando quem ficou e quem saiu
+- Treino com **XGBoost otimizado via Optuna**, SMOTE no pipeline e threshold calibrado pela curva Precision-Recall (mesma metodologia do notebook)
+- O sistema aponta **quais funcionários ativos estão em risco de sair**, com métricas e faixas de risco no Dashboard
+- Colunas acessíveis (salário, tempo de casa, idade, faltas, etc.), com mapeamento de nomes em PT/EN. Dados ficam **privados por empresa**
 
 ### Comparação e Ranking
 - Avalie múltiplos candidatos para a mesma vaga e compare lado a lado
 - **Ranking automático** com Score Composto ponderado:
   ```
-  Score = Compat. Vaga × 35% + Fit Cultural × 25% + Potencial × 25% + (100 − Risco Saída) × 15%
+  Score = Compat. Vaga × 40% + Fit Cultural × 30% + Potencial × 30%
   ```
 - Exportação do ranking em `.xlsx`
 

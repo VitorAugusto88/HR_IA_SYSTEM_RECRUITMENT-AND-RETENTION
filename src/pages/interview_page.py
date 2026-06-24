@@ -21,7 +21,8 @@ def _get_culture(db, company_id: str) -> dict:
             "ambiente": company.culture_json.get("ambiente", ""),
             "estilo_lideranca": company.culture_json.get("estilo_lideranca", ""),
             "tom_comunicacao": company.culture_json.get("tom_comunicacao", ""),
-            "perfil_ideal": {},
+            "perfil_ideal": company.culture_json.get("perfil_ideal", {}),
+            "beneficios": company.culture_json.get("beneficios", []),
         }
     return COMPANY_CULTURE
 
@@ -237,7 +238,7 @@ def _run_analysis(db, company_id: str, pos: dict, pos_orm,
                   cand: dict, culture: dict, questions: list) -> None:
     with st.spinner("🧠 Analisando respostas com IA..."):
         from src.nlp_engine import get_client, analyze_candidate_responses
-        from src.ml.selector import ModelSelector
+        from src.ml_predictor import HRPredictor
 
         client = get_client(st.session_state["api_key"])
         qa = [
@@ -249,8 +250,9 @@ def _run_analysis(db, company_id: str, pos: dict, pos_orm,
         nlp_result = analyze_candidate_responses(client, pos, culture, qa)
         st.session_state["nlp_analysis"] = nlp_result
 
-        selector = ModelSelector(db, company_id)
-        predictor = selector.get_predictor()
+        # O modelo da empresa é de RETENÇÃO (features de funcionário, não de
+        # candidato). A avaliação do candidato usa sempre o modelo global.
+        predictor = HRPredictor()
         weights = pos_orm.position_weights_json or None
         predictions = predictor.full_prediction(nlp_result, pos, cand,
                                                  position_weights=weights)
